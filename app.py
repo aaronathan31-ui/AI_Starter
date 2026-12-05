@@ -1,13 +1,24 @@
-"""Run with: python -m streamlit run app.py"""
+"""DocuMind AI: research chat and local-model evaluation dashboard."""
 
 import hashlib
+import os
+from time import perf_counter
+from uuid import uuid4
 
+import pandas as pd
 import streamlit as st
 from dotenv import load_dotenv
 from sentence_transformers import SentenceTransformer
 
 from src.pipeline import SearchIndex, extract_pdf
-from src.answer import answer_with_sources
+from src.answer import MODELS, answer_with_sources
+from src.evaluation import (
+    BENCHMARK_DOCS,
+    make_cases,
+    evaluate_case,
+    summarize,
+    timed_answer
+)
 
 
 load_dotenv()
@@ -19,8 +30,9 @@ st.set_page_config(
 )
 
 st.title("📚 DocuMind AI")
+
 st.caption(
-    "Search and compare PDFs with traceable source passages."
+    "Search, compare and evaluate PDF answers using local AI."
 )
 
 
@@ -32,8 +44,246 @@ def get_model():
     )
 
 
-# PDF upload sidebar.
+# Display retrieved source passages.
+def show_sources(hits):
+
+    for i, (chunk, score) in enumerate(hits, 1):
+
+        st.markdown(
+            f"**[S{i}] {chunk.source} - page {chunk.page}** "
+            f"(similarity {score:.2f})"
+        )
+
+        st.write(chunk.text)
+
+
+# Evaluation dashboard.
+def render_dashboard(index):
+
+    st.header("Model evaluation dashboard")
+
+    st.caption(
+        "Six controlled questions per model. "
+        "The same retrieved passages are reused for both models."
+    )
+
+    if not all(
+        name in index.documents
+        for name in BENCHMARK_DOCS
+    ):
+        st.info(
+            "Upload the original DocuMind_Test_A.pdf "
+            "and DocuMind_Test_B.pdf to enable the benchmark."
+        )
+        return
+
+    st.write(
+        "Run the benchmark with the original synthetic test PDFs. "
+        "Results are stored for this session only."
+    )
+
+    st.caption(
+        "Generation time includes any model-loading time. "
+        "Retrieval is measured separately in research chat."
+    )
+
+    if st.button(
+        "Run benchmark: both models",
+        type="primary"
+    ):
+
+        cases = make_cases(index)
+        rows = []
+
+        progress = st.progress(0.0)
+
+        total = len(MODELS) * len(cases)
+
+        with st.spinner("Evaluating local models..."):
+
+            for model in MODELS:
+
+                for case in cases:
+
+                    rows.append(
+                        evaluate_case(
+                            case,
+                            model,
+                            answer_with_sources
+                        )
+                    )
+
+                    progress.progress(
+                        len(rows) / total
+                    )
+
+        st.session_state["benchmark_rows"] = rows
+        st.session_state["benchmark_id"] = uuid4().hex
+
+        st.success(
+            "Benchmark finished. Review the generated answers below."
+        )
+
+    rows = st.session_state.get("benchmark_rows", [])
+
+    if not rows:
+        return
+
+    # Manual answer grading.
+    st.subheader("Review and score the answers")
+
+    st.caption(
+        "Pass correctness only if all essential facts are correct, "
+        "or if a missing-information question is correctly refused. "
+        "For citation support, pass only if all important claims "
+        "have valid citations that support them."
+    )
+
+    run_id = st.session_state["benchmark_id"]
+
+    grades = ["Unreviewed", "Pass", "Fail"]
+
+    for row in rows:
+
+        key = f"{run_id}_{row['model']}_{row['id']}"
+
+        with st.expander(
+            f"{row['model']} | {row['id']} | "
+            f"{row['seconds']:.2f} s | {row['status']}"
+        ):
+
+            st.write("Question:", row["question"])
+
+            st.write("Reference:", row["reference"])
+
+            st.markdown("**Generated answer**")
+
+            st.markdown(row["answer"])
+
+            st.write(
+                "Citation markers:",
+                row["marker_check"]
+            )
+
+            show_sources(row["hits"])
+
+            if row["status"] == "OK":
+
+                row["correctness"] = st.selectbox(
+                    "Answer correctness",
+                    grades,
+                    index=grades.index(
+                        row["correctness"]
+                    ),
+                    key=key + "_answer"
+                )
+
+                if row["answerable"]:
+
+                    row["citation_support"] = st.selectbox(
+                        "Citation support",
+                        grades,
+                        index=grades.index(
+                            row["citation_support"]
+                        ),
+                        key=key + "_citation"
+                    )
+
+            else:
+
+                st.warning(
+                    "Generation error; excluded from "
+                    "manual accuracy rates."
+                )
+
+    # Display measured results.
+    st.subheader("Measured model comparison")
+
+    summary = pd.DataFrame([
+        summarize(rows, model)
+        for model in MODELS
+    ])
+
+    st.dataframe(
+        summary,
+        hide_index=True
+    )
+
+    st.caption(
+        "Accuracy and citation support use reviewed answers only. "
+        "Missing-information questions are excluded from citation rates. "
+        "Valid markers check IDs only, not factual support. "
+        "Page recall measures expected evidence pages retrieved, "
+        "not answer accuracy."
+    )
+
+    # Response time chart.
+    st.markdown(
+        "**Average generation time (seconds)**"
+    )
+
+    latency = summary.set_index("Model")[
+        ["Avg generation (s)"]
+    ].astype(float)
+
+    if latency.notna().any().any():
+        st.bar_chart(latency)
+
+    # Accuracy chart.
+    st.markdown(
+        "**Manually reviewed accuracy and citation support (%)**"
+    )
+
+    accuracy = summary.set_index("Model")[
+        [
+            "Answer accuracy %",
+            "Citation support %"
+        ]
+    ].astype(float)
+
+    if accuracy.notna().any().any():
+
+        st.bar_chart(accuracy)
+
+    else:
+
+        st.info(
+            "Grade answers to populate the accuracy chart."
+        )
+
+    # Export benchmark data.
+    export = []
+
+    for row in rows:
+
+        record = {
+            k: v
+            for k, v in row.items()
+            if k != "hits"
+        }
+
+        record["run_id"] = run_id
+
+        record["sources"] = "\n\n".join(
+            f"[S{i}] {c.source}, page {c.page}: {c.text}"
+            for i, (c, _) in enumerate(row["hits"], 1)
+        )
+
+        export.append(record)
+
+    st.download_button(
+        "Download benchmark results (CSV)",
+        pd.DataFrame(export).to_csv(
+            index=False
+        ).encode("utf-8"),
+        "documind_benchmark.csv",
+        "text/csv"
+    )
+
+
+# Sidebar: file upload and AI settings.
 with st.sidebar:
+
     st.header("Your documents")
 
     uploads = st.file_uploader(
@@ -43,37 +293,65 @@ with st.sidebar:
     )
 
     st.caption(
-        "Scanned or image-only PDFs need OCR (not included)."
+        "Scanned PDFs need OCR. "
+        "Files are processed in memory."
     )
 
-    st.caption(
-        "Files are processed in memory during this session."
+    st.subheader("AI model settings")
+
+    default = os.getenv(
+        "OLLAMA_MODEL",
+        "gemma3:4b"
+    )
+
+    model = st.selectbox(
+        "Local AI model",
+        MODELS,
+        index=MODELS.index(default)
+        if default in MODELS
+        else 1
+    )
+
+    workspace = st.radio(
+        "Workspace",
+        [
+            "Research chat",
+            "Evaluation dashboard"
+        ]
     )
 
 
-# Check whether documents have been uploaded.
+# Stop if no PDFs are uploaded.
 if not uploads:
+
     for key in (
         "signature",
         "index",
         "messages",
         "upload_errors",
-        "selected_docs"
+        "selected_docs",
+        "benchmark_rows",
+        "benchmark_id"
     ):
+
         st.session_state.pop(key, None)
 
     st.info("Upload one or more PDFs to begin.")
+
     st.stop()
 
 
 # Detect changes to uploaded documents.
 signature = tuple(
-    (f.name, hashlib.sha256(f.getvalue()).hexdigest())
+    (
+        f.name,
+        hashlib.sha256(f.getvalue()).hexdigest()
+    )
     for f in uploads
 )
 
 
-# Extract and index documents.
+# Build the search index.
 if st.session_state.get("signature") != signature:
 
     all_chunks = []
@@ -83,70 +361,96 @@ if st.session_state.get("signature") != signature:
     for f in uploads:
 
         if f.name in used_names:
+
             errors.append(
-                f"{f.name}: Duplicate filename; "
-                "rename it and upload again."
+                f"{f.name}: Duplicate filename. "
+                "Rename and upload again."
             )
+
             continue
 
         used_names.add(f.name)
 
         if len(f.getvalue()) > 15 * 1024 * 1024:
+
             errors.append(
                 f"{f.name}: Larger than 15 MB; skipped."
             )
+
             continue
 
         try:
+
             chunks = extract_pdf(
                 f.getvalue(),
                 f.name
             )
 
             if chunks:
+
                 all_chunks.extend(chunks)
+
             else:
+
                 errors.append(
                     f"{f.name}: No searchable text found."
                 )
 
         except Exception as exc:
+
             errors.append(f"{f.name}: {exc}")
 
     if not all_chunks:
+
         for error in errors:
             st.warning(error)
 
-        st.error("No searchable text found in these PDFs.")
+        st.error(
+            "No searchable text found in these PDFs."
+        )
+
         st.stop()
 
-    with st.spinner("Indexing your documents..."):
+    with st.spinner("Indexing documents..."):
+
         st.session_state["index"] = SearchIndex(
             all_chunks,
             get_model()
         )
 
-    st.session_state["signature"] = signature
-    st.session_state["messages"] = []
-    st.session_state["upload_errors"] = errors
+    st.session_state.update(
+        signature=signature,
+        messages=[],
+        upload_errors=errors
+    )
 
-    st.session_state.pop("selected_docs", None)
+    for key in (
+        "selected_docs",
+        "benchmark_rows",
+        "benchmark_id"
+    ):
+
+        st.session_state.pop(key, None)
 
 
 index = st.session_state["index"]
 
 for error in st.session_state.get("upload_errors", []):
+
     st.warning(error)
 
 
-# Research mode and document selection.
+# Sidebar: research mode.
 with st.sidebar:
 
     st.subheader("Research mode")
 
     mode = st.radio(
         "Choose a mode",
-        ["Ask PDFs", "Compare PDFs"]
+        [
+            "Ask PDFs",
+            "Compare PDFs"
+        ]
     )
 
     if mode == "Compare PDFs":
@@ -160,18 +464,18 @@ with st.sidebar:
 
         per_document = st.slider(
             "Sources per document",
-            min_value=1,
-            max_value=3,
-            value=2
+            1,
+            3,
+            2
         )
 
     else:
 
         top_k = st.slider(
             "Sources per answer",
-            min_value=1,
-            max_value=6,
-            value=3
+            1,
+            6,
+            3
         )
 
     st.subheader("Indexed documents")
@@ -186,35 +490,53 @@ with st.sidebar:
         st.write(f"{name} ({count} chunks)")
 
     if st.button("Clear chat"):
+
         st.session_state["messages"] = []
 
 
-# Display indexing status.
+# Show indexing status.
 st.success(
-    f"Indexed {len(index.chunks)} chunks from "
-    f"{len(index.documents)} PDF(s)."
+    f"Indexed {len(index.chunks)} chunks "
+    f"from {len(index.documents)} PDF(s)."
 )
 
 
-# Validate comparison mode.
-ready = True
+# Open evaluation dashboard when selected.
+if workspace == "Evaluation dashboard":
 
-if mode == "Compare PDFs":
+    render_dashboard(index)
 
-    ready = 2 <= len(selected) <= 3
-
-    if not ready:
-        st.info(
-            "Select two or three indexed PDFs to compare."
-        )
+    st.stop()
 
 
-# Display previous messages and citations.
+# Check whether comparison mode is ready.
+ready = (
+    mode != "Compare PDFs"
+    or 2 <= len(selected) <= 3
+)
+
+if not ready:
+
+    st.info(
+        "Select two or three indexed PDFs to compare."
+    )
+
+
+# Display previous chat messages.
 for message in st.session_state.get("messages", []):
 
     with st.chat_message(message["role"]):
 
         st.markdown(message["text"])
+
+        if "model" in message:
+
+            st.caption(
+                f"{message['model']} | "
+                f"Retrieval: {message['retrieval_seconds']:.2f}s | "
+                f"Generation: {message['seconds']:.2f}s | "
+                f"Total: {message['total_seconds']:.2f}s"
+            )
 
         if message.get("hits"):
 
@@ -222,20 +544,10 @@ for message in st.session_state.get("messages", []):
                 "Sources and relevant excerpts"
             ):
 
-                for i, (chunk, score) in enumerate(
-                    message["hits"], 1
-                ):
-
-                    st.markdown(
-                        f"**[S{i}] {chunk.source} - "
-                        f"page {chunk.page}** "
-                        f"(similarity {score:.2f})"
-                    )
-
-                    st.write(chunk.text)
+                show_sources(message["hits"])
 
 
-# Accept the user's question.
+# Accept a new question.
 question = st.chat_input(
     "Ask a question about your PDFs",
     disabled=not ready
@@ -249,11 +561,13 @@ if question and ready:
         "text": question
     })
 
+    start = perf_counter()
+
     with st.spinner(
-        "Searching documents and generating an answer..."
+        "Searching and generating an answer..."
     ):
 
-        # Balanced multi-document retrieval.
+        # Multi-document comparison.
         if mode == "Compare PDFs":
 
             hits = index.compare(
@@ -265,14 +579,13 @@ if question and ready:
             model_question = (
                 f"{question}\n\nCompare only these documents: "
                 + ", ".join(selected)
-                + ". Explain each document separately, "
+                + ". Explain each separately, "
                   "then give relevant similarities or differences. "
-                  "Cite the correct source after each claim. "
-                  "If a document lacks evidence, say so. "
-                  "Keep the answer concise and focused."
+                  "Cite each claim. If a document lacks evidence, "
+                  "say so. Keep it concise."
             )
 
-        # Regular semantic search.
+        # Regular PDF search.
         else:
 
             hits = index.search(
@@ -282,34 +595,27 @@ if question and ready:
 
             model_question = question
 
-        # Generate an answer using Ollama.
-        try:
+        retrieval_seconds = perf_counter() - start
 
-            answer = answer_with_sources(
-                model_question,
-                hits
-            )
+        answer, seconds, status = timed_answer(
+            answer_with_sources,
+            model_question,
+            hits,
+            model
+        )
 
-            if not isinstance(answer, str) or not answer.strip():
-                answer = (
-                    "No answer was generated. "
-                    "Please try again."
-                )
+        total_seconds = perf_counter() - start
 
-        except Exception as exc:
-
-            answer = (
-                f"Answer generation failed "
-                f"({type(exc).__name__}). "
-                "Check that Ollama is running "
-                "and your model is installed."
-            )
-
-    # Save the answer and its sources.
+    # Store the answer and performance information.
     st.session_state["messages"].append({
         "role": "assistant",
         "text": answer,
-        "hits": hits
+        "hits": hits,
+        "model": model,
+        "seconds": seconds,
+        "retrieval_seconds": retrieval_seconds,
+        "total_seconds": total_seconds,
+        "status": status,
     })
 
     st.rerun()
