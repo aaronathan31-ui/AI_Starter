@@ -243,7 +243,11 @@ def render_dashboard(index):
 
     if accuracy.notna().any().any():
 
-        st.bar_chart(accuracy)
+        st.markdown("**Answer accuracy (%)**")
+        st.bar_chart(accuracy[["Answer accuracy %"]])
+
+        st.markdown("**Citation support (%)**")
+        st.bar_chart(accuracy[["Citation support %"]])
 
     else:
 
