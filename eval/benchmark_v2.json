@@ -1,0 +1,366 @@
+[
+  {
+    "id": "Q01",
+    "category": "single",
+    "question": "How many scheduled shuttle trips were tracked in the transit pilot?",
+    "reference": "2,400 trips.",
+    "expected": [
+      {
+        "source": "Campus_Transit.pdf",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "Q02",
+    "category": "single",
+    "question": "What counted as a late shuttle arrival?",
+    "reference": "Arrival more than five minutes after its scheduled time.",
+    "expected": [
+      {
+        "source": "Campus_Transit.pdf",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "Q03",
+    "category": "single",
+    "question": "What test MAE did the random forest achieve for shuttle delay?",
+    "reference": "3.1 minutes.",
+    "expected": [
+      {
+        "source": "Campus_Transit.pdf",
+        "page": 2
+      }
+    ]
+  },
+  {
+    "id": "Q04",
+    "category": "single",
+    "question": "Which shuttle route had the highest observed late-trip rate, and what was it?",
+    "reference": "Evening loop, 22 percent.",
+    "expected": [
+      {
+        "source": "Campus_Transit.pdf",
+        "page": 2
+      }
+    ]
+  },
+  {
+    "id": "Q05",
+    "category": "single",
+    "question": "How often does the transit dashboard refresh its forecasts?",
+    "reference": "Every fifteen minutes.",
+    "expected": [
+      {
+        "source": "Campus_Transit.pdf",
+        "page": 3
+      }
+    ]
+  },
+  {
+    "id": "Q06",
+    "category": "single",
+    "question": "What is the target of the energy prediction model?",
+    "reference": "Next-hour electricity consumption in kilowatt-hours.",
+    "expected": [
+      {
+        "source": "Campus_Energy.pdf",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "Q07",
+    "category": "single",
+    "question": "How many weeks of energy data were used for testing?",
+    "reference": "The last three weeks.",
+    "expected": [
+      {
+        "source": "Campus_Energy.pdf",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "Q08",
+    "category": "single",
+    "question": "What MAE did gradient boosting achieve in the energy pilot?",
+    "reference": "12.6 kilowatt-hours.",
+    "expected": [
+      {
+        "source": "Campus_Energy.pdf",
+        "page": 2
+      }
+    ]
+  },
+  {
+    "id": "Q09",
+    "category": "single",
+    "question": "Where did the largest average absolute energy forecast errors occur?",
+    "reference": "Laboratory building during weekday afternoons.",
+    "expected": [
+      {
+        "source": "Campus_Energy.pdf",
+        "page": 2
+      }
+    ]
+  },
+  {
+    "id": "Q10",
+    "category": "single",
+    "question": "What energy forecast triggers a building alert?",
+    "reference": "Predicted next-hour consumption above 250 kilowatt-hours.",
+    "expected": [
+      {
+        "source": "Campus_Energy.pdf",
+        "page": 3
+      }
+    ]
+  },
+  {
+    "id": "Q11",
+    "category": "single",
+    "question": "How many catalog descriptions were indexed in the library pilot?",
+    "reference": "120.",
+    "expected": [
+      {
+        "source": "Library_Search.pdf",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "Q12",
+    "category": "single",
+    "question": "How many library queries were reserved for held-out testing?",
+    "reference": "15.",
+    "expected": [
+      {
+        "source": "Library_Search.pdf",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "Q13",
+    "category": "single",
+    "question": "What recall at five did sentence embeddings achieve on the library test queries?",
+    "reference": "0.82.",
+    "expected": [
+      {
+        "source": "Library_Search.pdf",
+        "page": 2
+      }
+    ]
+  },
+  {
+    "id": "Q14",
+    "category": "single",
+    "question": "Which library search method had lower median query latency and what was it?",
+    "reference": "TF-IDF, 12 milliseconds.",
+    "expected": [
+      {
+        "source": "Library_Search.pdf",
+        "page": 2
+      }
+    ]
+  },
+  {
+    "id": "Q15",
+    "category": "single",
+    "question": "How many ranked catalog results does the library interface show by default?",
+    "reference": "Five.",
+    "expected": [
+      {
+        "source": "Library_Search.pdf",
+        "page": 3
+      }
+    ]
+  },
+  {
+    "id": "Q16",
+    "category": "single",
+    "question": "What is the prediction target in the dining pilot?",
+    "reference": "Total meals served the following day at each hall.",
+    "expected": [
+      {
+        "source": "Dining_Demand.pdf",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "Q17",
+    "category": "single",
+    "question": "Which dining hall days were excluded from the forecast evaluation?",
+    "reference": "Days when dining halls were closed.",
+    "expected": [
+      {
+        "source": "Dining_Demand.pdf",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "Q18",
+    "category": "single",
+    "question": "What MAE did ridge regression achieve in the dining pilot?",
+    "reference": "51 meals.",
+    "expected": [
+      {
+        "source": "Dining_Demand.pdf",
+        "page": 2
+      }
+    ]
+  },
+  {
+    "id": "Q19",
+    "category": "single",
+    "question": "Did the dining pilot measure actual food waste reduction?",
+    "reference": "No, actual food waste reduction was not measured.",
+    "expected": [
+      {
+        "source": "Dining_Demand.pdf",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "Q20",
+    "category": "single",
+    "question": "What fallback is displayed when the dining forecast service fails?",
+    "reference": "Previous seven-day moving average.",
+    "expected": [
+      {
+        "source": "Dining_Demand.pdf",
+        "page": 3
+      }
+    ]
+  },
+  {
+    "id": "Q21",
+    "category": "cross",
+    "question": "Compare the transit and energy models used to improve upon their baselines.",
+    "reference": "Transit: random forest regressor. Energy: gradient boosting regressor.",
+    "expected": [
+      {
+        "source": "Campus_Transit.pdf",
+        "page": 2
+      },
+      {
+        "source": "Campus_Energy.pdf",
+        "page": 2
+      }
+    ]
+  },
+  {
+    "id": "Q22",
+    "category": "cross",
+    "question": "Compare the forecast refresh frequency of the energy and dining dashboards.",
+    "reference": "Energy: hourly. Dining: daily at 6 a.m.",
+    "expected": [
+      {
+        "source": "Campus_Energy.pdf",
+        "page": 3
+      },
+      {
+        "source": "Dining_Demand.pdf",
+        "page": 3
+      }
+    ]
+  },
+  {
+    "id": "Q23",
+    "category": "cross",
+    "question": "Compare the held-out test periods for the transit and dining studies.",
+    "reference": "Transit: final two weeks. Dining: final three weeks.",
+    "expected": [
+      {
+        "source": "Campus_Transit.pdf",
+        "page": 1
+      },
+      {
+        "source": "Dining_Demand.pdf",
+        "page": 1
+      }
+    ]
+  },
+  {
+    "id": "Q24",
+    "category": "cross",
+    "question": "Which metrics were used to evaluate library search relevance and transit delay prediction?",
+    "reference": "Library: recall at five. Transit: MAE in minutes.",
+    "expected": [
+      {
+        "source": "Library_Search.pdf",
+        "page": 2
+      },
+      {
+        "source": "Campus_Transit.pdf",
+        "page": 2
+      }
+    ]
+  },
+  {
+    "id": "Q25",
+    "category": "cross",
+    "question": "What fallback behavior is described for the library embedding service and energy forecasting service?",
+    "reference": "Library: manual keyword search. Energy: last measurement with a stale-data warning.",
+    "expected": [
+      {
+        "source": "Library_Search.pdf",
+        "page": 3
+      },
+      {
+        "source": "Campus_Energy.pdf",
+        "page": 3
+      }
+    ]
+  },
+  {
+    "id": "Q26",
+    "category": "cross",
+    "question": "Compare the input information missing from the transit and dining studies.",
+    "reference": "Transit: road construction outside the campus boundary. Dining: special event attendance.",
+    "expected": [
+      {
+        "source": "Campus_Transit.pdf",
+        "page": 3
+      },
+      {
+        "source": "Dining_Demand.pdf",
+        "page": 3
+      }
+    ]
+  },
+  {
+    "id": "Q27",
+    "category": "unanswerable",
+    "question": "What was the dollar cost of operating the campus shuttle pilot?",
+    "reference": "Not stated in the supplied documents.",
+    "expected": []
+  },
+  {
+    "id": "Q28",
+    "category": "unanswerable",
+    "question": "What were the names of the librarians who labeled the search queries?",
+    "reference": "Not stated in the supplied documents.",
+    "expected": []
+  },
+  {
+    "id": "Q29",
+    "category": "unanswerable",
+    "question": "How much money did the energy forecasting pilot save on electricity bills?",
+    "reference": "Not stated in the supplied documents.",
+    "expected": []
+  },
+  {
+    "id": "Q30",
+    "category": "unanswerable",
+    "question": "What percentage of food waste was eliminated by the dining model?",
+    "reference": "Not stated in the supplied documents.",
+    "expected": []
+  }
+]
